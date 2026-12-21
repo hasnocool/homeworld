@@ -43,6 +43,7 @@ struct NavigationState {
     destination: Option<PositionLy>,
     destination_name: String,
     ship_position: PositionLy,
+    flight_start_position: PositionLy,
     travelled_ly: f64,
     ship_clock_years: f64,
     velocity_c: f64,
@@ -61,7 +62,7 @@ impl Default for NavigationState {
     fn default() -> Self {
         Self {
             selected_id: "alpha-centauri".into(), destination: None,
-            destination_name: "Alpha Centauri".into(), ship_position: PositionLy::ORIGIN,
+            destination_name: "Alpha Centauri".into(), ship_position: PositionLy::ORIGIN, flight_start_position: PositionLy::ORIGIN,
             travelled_ly: 0.0, ship_clock_years: 0.0, velocity_c: 0.05,
             time_scale: 100_000_000.0, flight_elapsed_years: 0.0,
             flight_duration_years: 0.0, in_flight: false, paused: false,
@@ -143,7 +144,7 @@ fn keyboard_controls(keys:Res<ButtonInput<KeyCode>>,mut state:ResMut<NavigationS
         if state.in_flight {state.paused=!state.paused;}
         else if let Some(destination)=state.destination {
             let distance=state.ship_position.distance_to(destination).0;
-            if distance>1e-9 {state.flight_duration_years=distance/state.velocity_c;state.flight_elapsed_years=0.0;state.in_flight=true;state.paused=false;}
+            if distance>1e-9 {state.flight_duration_years=distance/state.velocity_c;state.flight_elapsed_years=0.0;state.flight_start_position=state.ship_position;state.in_flight=true;state.paused=false;}
         }
     }
     if state.destination.is_none() {
@@ -182,7 +183,7 @@ fn update_flight(time:Res<Time>,mut state:ResMut<NavigationState>) {
     let step_years=simulated_years.min((state.flight_duration_years-state.flight_elapsed_years).max(0.0));
     state.flight_elapsed_years+=step_years;state.ship_clock_years+=step_years;
     let progress=(state.flight_elapsed_years/state.flight_duration_years).clamp(0.0,1.0);
-    let next=state.ship_position.lerp(destination,progress);
+    let next=state.flight_start_position.lerp(destination,progress);
     state.travelled_ly+=state.ship_position.distance_to(next).0;state.ship_position=next;
     if progress>=1.0{state.ship_position=destination;state.in_flight=false;state.paused=false;}
 }
@@ -204,17 +205,18 @@ fn update_vessel_transform(state:Res<NavigationState>,mut vessel:Query<&mut Tran
     }
 }
 
-fn update_hud(time:Res<Time>,mut state:ResMut<NavigationState>,mut text:Query<&mut Text,With<HudText>>) {
+fn update_hud(time:Res<Time>,mut state:ResMut<NavigationState>,mut text:Query<&mut Text,With<HudText>>,stars:Query<&StarMarker>) {
     state.hud_timer.tick(time.delta());
     if !state.hud_timer.just_finished(){return;}
     let Ok(mut text)=text.single_mut() else{return;};
     let remaining=state.destination.map(|d|state.ship_position.distance_to(d).0).unwrap_or_default();
+    let selected_kind=stars.iter().find(|star|star.id==state.selected_id).map(|star|star.kind.as_str()).unwrap_or("Unknown classification");
     let mode=if state.in_flight&&state.paused{"PAUSED"}else if state.in_flight{"IN TRANSIT"}else if remaining<1e-8{"ARRIVED"}else{"READY"};
     **text=format!(
-        "GALACTIC NAVIGATOR / NATIVE BEVY 0.20\nVESSEL UNS PATHFINDER-01   STATUS {mode}\nDESTINATION {}   RANGE {:.3} LY / {:.3} PC\nRANGE IN AU {:.0}   CRUISE {:.3} c\nPOSITION [{:.3}, {:.3}, {:.3}] LY\nTRAVELLED {:.3} LY   SHIP CLOCK {:.3} YR\nTRANSIT {:.2} YR   TIME SCALE {:.0}x\nSELECTED STAR {}",
+        "GALACTIC NAVIGATOR / NATIVE BEVY 0.20\nVESSEL UNS PATHFINDER-01   STATUS {mode}\nDESTINATION {}   RANGE {:.3} LY / {:.3} PC\nRANGE IN AU {:.0}   CRUISE {:.3} c\nPOSITION [{:.3}, {:.3}, {:.3}] LY\nTRAVELLED {:.3} LY   SHIP CLOCK {:.3} YR\nTRANSIT {:.2} YR   TIME SCALE {:.0}x\nSELECTED STAR {}  /  {}",
         state.destination_name,remaining,remaining/3.261563777,remaining*63_241.07708426628,state.velocity_c,
         state.ship_position.x,state.ship_position.y,state.ship_position.z,state.travelled_ly,state.ship_clock_years,
-        state.flight_duration_years,state.time_scale,state.selected_id
+        state.flight_duration_years,state.time_scale,state.selected_id,selected_kind
     ).into();
 }
 
