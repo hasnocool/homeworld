@@ -15,6 +15,10 @@ cargo run --release
 
 See the [native prototype guide](prototype/galaxy-navigator/native/README.md) for controls and requirements.
 
+## Astronomical data efficiency
+
+The app does not download a full astronomical catalogue. Startup is offline, and the current native demo reads only a tiny bundled fixture. Gaia DR4 is approximately 400 TB as a complete release; future integration must use bounded spatial queries, progressive detail, cancellable background tile loading and local cache budgets—not bulk downloads. See the [data delivery and performance policy](prototype/galaxy-navigator/docs/data-delivery-and-performance.md).
+
 ## Retained browser reference
 
 The Three.js/WebGL implementation remains available at [prototype/galaxy-navigator](prototype/galaxy-navigator/). It is retained as a secondary visual/interaction reference, not the primary application. Run it with Node.js 22+ and Python 3: cd into that directory and run ./run-local.sh, then open http://127.0.0.1:8080. The browser renderer loads Three.js from jsDelivr.
