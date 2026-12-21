@@ -1,33 +1,53 @@
-# Prototype architecture and simulation boundaries
+# Galactic Navigator architecture and simulation boundaries
 
-## Current runtime
+## Runtime implementations
 
-The browser prototype has three concerns:
+The project now has two deliberately separate renderers:
 
-1. astro.js owns pure unit conversions and equatorial-to-Cartesian transformations.
-2. local-neighbourhood.json owns the demo fixture and its provenance warnings.
-3. main.js owns presentation, selection, user input and the illustrative constant-speed animation.
+1. Native Rust + Bevy under native/ is the primary desktop application.
+2. Three.js/WebGL under the parent prototype directory is a retained browser reference and visual comparison target.
 
-The renderer treats one world unit as one light-year. Displayed AU and parsec values are derived from the same stored light-year distance. The current coordinate fixture is an equatorial direction plus approximate distance, not a complete astrometric solution.
+Both read the shared demonstration fixture at data/local-neighbourhood.json. The browser implementation is not a runtime dependency of the native application.
+
+## Native architecture
+
+- native/src/astro.rs owns typed distance units and f64 equatorial-to-Cartesian calculations.
+- native/src/main.rs owns Bevy scene entities, input, camera, HUD and the demonstration flight loop.
+- native/Cargo.toml pins the Bevy dependency line at 0.20.1.
+- data/local-neighbourhood.json owns the approximate demonstration stars and pulsar bearing directions.
+
+The simulation keeps authoritative local positions in f64. Bevy render transforms are f32, so the renderer is a visualization layer rather than the authoritative astronomical state store.
 
 ## Coordinate contract
 
-The demo axes are:
+The demo uses the following equatorial axes:
 
 - +X: right ascension 0 degrees, declination 0 degrees.
 - +Y: right ascension 90 degrees, declination 0 degrees.
 - +Z: north celestial pole.
 
-The conversion is x = d cos(dec) cos(ra), y = d cos(dec) sin(ra), z = d sin(dec). Angles are converted from degrees to radians before trigonometric evaluation. Future coordinate types must distinguish direction-only values, barycentric positions, heliocentric positions and local star-system positions. Do not treat a right-ascension/declination pair as a 3D point without a range or distance.
+For right ascension alpha, declination delta and distance d:
+
+- x = d cos(delta) cos(alpha)
+- y = d cos(delta) sin(alpha)
+- z = d sin(delta)
+
+Angles are converted from degrees to radians. Future coordinate types must distinguish direction-only values, barycentric positions, heliocentric positions and local star-system positions. Never treat right ascension/declination as a 3D point without a range or distance.
 
 ## Navigation contract
 
-Pulsars are drawn as direction vectors ending on a fixed visualization shell. The shell radius is a rendering convenience and has no physical meaning. The XNAV label is conceptual only. A real estimator must ingest pulsar timing ephemerides, observation time tags, detector noise, spacecraft clock state, reference-frame transforms and measurement uncertainty before it can claim a navigation solution.
+Pulsars are displayed as direction vectors ending on a fixed visualization shell. The shell radius is a rendering convenience and has no physical meaning. The current marker list is not a pulsar timing solution or a spacecraft position fix.
+
+A real XNAV estimator must ingest pulsar timing ephemerides, observation time tags, detector noise, spacecraft clock state, reference-frame transforms and measurement uncertainty. The estimator must expose uncertainty and integrity status rather than returning an unqualified position.
 
 ## Flight contract
 
-The current flight animation uses constant-velocity transit: transit years = distance in light-years / speed as a fraction of c. Time compression changes how quickly simulation time advances relative to wall-clock time; it does not alter the physical transit calculation. Acceleration, deceleration, gravity, relativistic dynamics, navigation uncertainty and multi-body interactions are not yet implemented.
+The current native flight demonstration uses constant-velocity transit: transit years = distance in light-years / speed as a fraction of c. Time compression changes how quickly simulation time advances relative to wall-clock time; it does not change physical distance or transit duration. Acceleration, deceleration, gravity, relativistic dynamics, navigation uncertainty and multi-body interactions remain future work.
 
-## Next design boundary
+## Data provenance
 
-The next major change should be a separate Rust astro-core crate with strongly typed units and reference frames. Renderer data should be an immutable snapshot produced by the simulation layer. The renderer must not become the source of truth for astronomical state.
+The bundled fixture is hand-curated approximate demonstration data. It is not a Gaia DR3/DR4 export, is not epoch-propagated and does not include full astrometric covariance. Replace it with validated catalogue records, source identifiers, units, reference frame, epoch and uncertainty before scientific use.
+
+## Clean-room and licensing boundary
+
+All Galactic Navigator code is independently authored. The original Homeworld source and assets remain separate and have a restrictive licence. Do not copy or redistribute legacy code, artwork, sound, levels or other assets without resolving the applicable rights.
