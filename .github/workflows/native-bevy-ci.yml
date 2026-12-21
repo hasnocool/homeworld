@@ -1,0 +1,61 @@
+# native-bevy-ci.yml — compile, test and benchmark the native Bevy Galactic Navigator.
+name: Galactic Navigator Native Bevy CI
+on:
+  push:
+    paths:
+      - 'prototype/galaxy-navigator/native/**'
+      - 'prototype/galaxy-navigator/data/local-neighbourhood.json'
+      - '.github/workflows/native-bevy-ci.yml'
+  pull_request:
+    paths:
+      - 'prototype/galaxy-navigator/native/**'
+      - 'prototype/galaxy-navigator/data/local-neighbourhood.json'
+      - '.github/workflows/native-bevy-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-bevy:
+    name: Check, test and benchmark native Bevy data pipeline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libx11-dev libxi-dev libxkbcommon-dev libwayland-dev libudev-dev libasound2-dev libvulkan-dev
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: prototype/galaxy-navigator/native
+      - name: Generate dependency lockfile
+        working-directory: prototype/galaxy-navigator/native
+        run: cargo generate-lockfile
+      - name: Shell syntax check for target-GPU profiler
+        run: bash -n prototype/galaxy-navigator/native/profile-gpu.sh
+      - name: Format check
+        working-directory: prototype/galaxy-navigator/native
+        run: cargo fmt --all -- --check
+      - name: Compile
+        working-directory: prototype/galaxy-navigator/native
+        run: cargo check --locked
+      - name: Unit and loopback integration tests
+        working-directory: prototype/galaxy-navigator/native
+        run: cargo test --locked
+      - name: Clippy
+        working-directory: prototype/galaxy-navigator/native
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Run deterministic data-pipeline benchmark
+        working-directory: prototype/galaxy-navigator/native
+        run: cargo run --release --locked --bin pipeline-bench -- --smoke | tee benchmark-results.json
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: galactic-navigator-data-pipeline-benchmark
+          path: prototype/galaxy-navigator/native/benchmark-results.json
+          if-no-files-found: error

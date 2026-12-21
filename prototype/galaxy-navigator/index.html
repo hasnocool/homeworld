@@ -1,0 +1,130 @@
+<!-- index.html — standalone Galactic Navigator prototype -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050912">
+  <meta name="description" content="A clean-room 3D astronomical navigation prototype using nearby-star geometry, pulsar direction references and time-compressed interstellar flight.">
+  <title>Homeworld: Galactic Navigator Prototype</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="./src/styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true"><span></span></div>
+        <div>
+          <div class="eyebrow">ASTROMETRIC FLEET SYSTEMS <i class="live-dot"></i> PROTOTYPE</div>
+          <h1>GALACTIC <span>NAVIGATOR</span></h1>
+        </div>
+      </div>
+      <div class="top-meta">
+        <div><span class="meta-label">REFERENCE FRAME</span><strong>ICRS · EQUATORIAL AXES</strong></div>
+        <div><span class="meta-label">DISPLAY SCALE</span><strong>1 WORLD UNIT = 1 LIGHT-YEAR</strong></div>
+        <div class="status-chip"><i></i> SIMULATION ONLINE</div>
+      </div>
+    </header>
+
+    <section class="workspace">
+      <aside class="left-rail panel">
+        <div class="panel-heading">
+          <div><div class="eyebrow">01 / NAVIGATION</div><h2>Local neighbourhood</h2></div>
+          <span class="count-badge" id="star-count">— STARS</span>
+        </div>
+        <label class="field-label" for="destination-select">DESTINATION STAR</label>
+        <select id="destination-select" class="select-control" aria-label="Destination star"></select>
+        <div class="destination-card">
+          <div class="destination-name" id="destination-name">Alpha Centauri</div>
+          <div class="destination-sub" id="destination-sub">Nearest stellar system · triple star</div>
+          <div class="metric-pair">
+            <div><span>DISTANCE</span><strong id="destination-ly">4.37 ly</strong></div>
+            <div><span>PARSEC VIEW</span><strong id="destination-pc">1.34 pc</strong></div>
+          </div>
+          <div class="metric-line"><span>ASTRONOMICAL UNITS</span><strong id="destination-au">276,000 AU</strong></div>
+        </div>
+        <button id="set-course" class="primary-button"><span>SET COURSE</span><b>↗</b></button>
+        <button id="focus-star" class="secondary-button">FOCUS SELECTED STAR <span>◎</span></button>
+
+        <div class="section-rule"></div>
+        <div class="subheading"><span>NEARBY STELLAR OBJECTS</span><span>RANGE / LY</span></div>
+        <div id="star-list" class="object-list" aria-label="Nearby stars"></div>
+        <div class="left-footnote">DEMO FIXTURE · APPROXIMATE VALUES<br>NOT A VERIFIED GAIA CATALOGUE EXPORT</div>
+      </aside>
+
+      <section class="viewport-panel" aria-label="Interactive three-dimensional star map">
+        <div class="viewport-toolbar">
+          <div class="view-tabs"><button class="view-tab active" data-view="local">LOCAL SPACE</button><button class="view-tab" data-view="reference">REFERENCE GRID</button></div>
+          <div class="view-tools"><i class="legend-dot star-dot"></i> STARS <i class="legend-dot pulsar-dot"></i> PULSAR BEARINGS <i class="legend-dot ship-dot"></i> VESSEL</div>
+        </div>
+        <div id="viewport" class="viewport">
+          <div class="viewport-vignette"></div>
+          <div class="axis-label axis-x">+X · RA 00H</div>
+          <div class="axis-label axis-y">+Y · RA 06H</div>
+          <div class="axis-label axis-z">+Z · ICRS NORTH</div>
+          <div class="hud-coordinates" id="hud-coordinates">SOL / ORIGIN · 0.000 LY</div>
+          <div class="hud-scale"><span>LOCAL STAR FIELD</span><strong>50 LY</strong><div class="scale-rule"><i></i></div></div>
+          <div class="target-reticle"><span></span></div>
+          <div id="render-error" class="render-error hidden">
+            <strong>3D renderer unavailable</strong>
+            <span>Enable WebGL and reload. The astronomy math and fixture remain available in the source modules.</span>
+          </div>
+        </div>
+        <div class="viewport-footer">
+          <div class="control-hint"><kbd>DRAG</kbd> ORBIT <kbd>SCROLL</kbd> ZOOM <kbd>CLICK</kbd> SELECT STAR</div>
+          <div class="camera-readout"><span>CAMERA</span><strong id="camera-readout">FREE ORBIT</strong></div>
+        </div>
+      </section>
+
+      <aside class="right-rail panel">
+        <div class="panel-heading">
+          <div><div class="eyebrow">02 / VESSEL STATUS</div><h2>UNS Pathfinder</h2></div>
+          <span class="ship-state" id="ship-state"><i></i> IDLE</span>
+        </div>
+        <div class="ship-emblem"><div class="ship-silhouette">◈</div><div><strong>PATHFINDER-01</strong><span>LONG-RANGE SURVEY VESSEL</span></div></div>
+        <div class="metric-grid">
+          <div class="metric-cell"><span>POSITION FROM SOL</span><strong id="ship-position">0.000 <small>LY</small></strong></div>
+          <div class="metric-cell"><span>VELOCITY</span><strong id="ship-velocity">0.050 <small>c</small></strong></div>
+          <div class="metric-cell"><span>TRAVELLED</span><strong id="ship-travelled">0.000 <small>LY</small></strong></div>
+          <div class="metric-cell"><span>SHIP CLOCK</span><strong id="ship-clock">0.00 <small>YR</small></strong></div>
+        </div>
+        <div class="section-rule"></div>
+        <div class="subheading"><span>FLIGHT CONTROL</span><span class="muted-code">KINEMATIC DEMO</span></div>
+        <label class="range-label" for="speed-range"><span>CRUISE VELOCITY</span><strong id="speed-value">0.050 c</strong></label>
+        <input id="speed-range" type="range" min="0.005" max="0.200" step="0.005" value="0.05">
+        <label class="range-label" for="time-range"><span>TIME COMPRESSION</span><strong id="time-value">100,000,000×</strong></label>
+        <input id="time-range" type="range" min="0" max="9" step="1" value="8">
+        <div class="time-scale-ticks"><span>1×</span><span>10⁴×</span><span>10⁶×</span><span>10⁹×</span></div>
+        <div class="flight-actions"><button id="travel-button" class="primary-button compact">▶ INITIATE BURN</button><button id="pause-button" class="secondary-button compact" disabled>Ⅱ PAUSE</button></div>
+        <div class="flight-progress-wrap">
+          <div class="progress-label"><span>ROUTE COMPLETION</span><strong id="flight-progress-label">NO ACTIVE ROUTE</strong></div>
+          <div class="progress-track"><i id="flight-progress"></i></div>
+          <div class="eta-row"><span>CONSTANT-VELOCITY TRANSIT</span><strong id="flight-duration">—</strong></div>
+        </div>
+
+        <div class="section-rule"></div>
+        <div class="subheading"><span>XNAV REFERENCE NETWORK</span><span class="lock-indicator"><i></i> SYNTHETIC LOCK</span></div>
+        <div class="pulsar-summary"><strong id="pulsar-lock-count">4 / 4</strong><span>REFERENCE BEARINGS TRACKED</span></div>
+        <div id="pulsar-list" class="pulsar-list"></div>
+        <div class="science-note"><b>SIMULATION LIMITATION</b><br>Pulsar markers show approximate sky directions on a schematic display shell. This prototype does not solve X-ray pulse timing or claim a real spacecraft navigation fix.</div>
+      </aside>
+    </section>
+
+    <footer class="bottom-bar">
+      <div><span class="footer-key">DATA MODE</span><strong>APPROXIMATE STAR FIXTURE + SCHEMATIC PULSAR BEARINGS</strong></div>
+      <div><span class="footer-key">UNIT CONSTANTS</span><strong>1 AU = 149,597,870,700 M · 1 LY ≈ 63,241.077 AU</strong></div>
+      <div><span class="footer-key">BUILD</span><strong>GALAXY NAVIGATOR / 0.1.0</strong></div>
+    </footer>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
