@@ -2,22 +2,29 @@
 
 A clean-room effort to build a physically scaled, navigable Milky Way with astronomical reference data, interstellar flight and Homeworld-inspired fleet command.
 
-## First working example
+## Primary demonstration: native Rust + Bevy
 
-The initial browser prototype is in [prototype/galaxy-navigator](prototype/galaxy-navigator/). It includes a 3D local-star scene, AU/parsec/light-year conversions, selectable stars, a time-compressed vessel transit demonstration and schematic pulsar bearing markers.
+The native desktop application is in [prototype/galaxy-navigator/native](prototype/galaxy-navigator/native/). It renders the local stellar-neighbourhood fixture in a native 3D window, supports star selection, pulsar bearing markers, a moving vessel, camera orbit/zoom, route visualization and time-compressed interstellar transit.
 
-![Galactic Navigator concept render](prototype/galaxy-navigator/preview.svg)
+Run it with a current stable Rust toolchain:
 
-Run it with Node.js 22+ and Python 3: from the repository root, run cd prototype/galaxy-navigator && ./run-local.sh, then open http://127.0.0.1:8080. The 3D view loads Three.js 0.170.0 from jsDelivr.
+```bash
+cd prototype/galaxy-navigator/native
+cargo run --release
+```
 
-Run the deterministic calculation tests with cd prototype/galaxy-navigator && npm test.
+See the [native prototype guide](prototype/galaxy-navigator/native/README.md) for controls and requirements.
+
+## Retained browser reference
+
+The Three.js/WebGL implementation remains available at [prototype/galaxy-navigator](prototype/galaxy-navigator/). It is retained as a secondary visual/interaction reference, not the primary application. Run it with Node.js 22+ and Python 3: cd into that directory and run ./run-local.sh, then open http://127.0.0.1:8080. The browser renderer loads Three.js from jsDelivr.
+
+Run browser calculation tests with npm test from the browser prototype directory.
 
 ## Scientific accuracy
 
-The bundled star values are approximate demonstration fixtures, not a Gaia DR4/DR3 export. The pulsar markers show approximate sky directions on a schematic shell; this prototype does not implement X-ray pulse timing or calculate an XNAV fix. Flight currently uses constant velocity and time compression. These boundaries are called out in the application and prototype documentation.
+The bundled star values are approximate demonstration fixtures, not a Gaia DR4/DR3 export. Pulsar markers show approximate sky directions on a schematic shell; neither implementation calculates an XNAV fix. The native Rust core uses f64 positions for authoritative local simulation state, while Bevy render transforms use f32. Flight currently uses constant velocity and time compression.
 
 ## Clean-room and licensing boundary
 
-The legacy Homeworld source tree is retained as a separate historical/reference component. The new Galactic Navigator prototype is independently authored and does not copy Homeworld code or assets. The legacy source's license.txt is restrictive; do not assume that source, artwork, sound, levels or other assets can be used in a commercial derivative. Resolve the rights position before incorporating any legacy material.
-
-See prototype documentation and architecture notes in prototype/galaxy-navigator/.
+The legacy Homeworld source tree is retained as a separate historical/reference component. The new Galactic Navigator implementations are independently authored and do not copy Homeworld code or assets. The legacy source's license.txt is restrictive; do not assume that source, artwork, sound, levels or other assets can be used in a commercial derivative. Resolve rights before incorporating any legacy material.
