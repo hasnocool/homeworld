@@ -158,6 +158,11 @@ cat "$APP_LOG"
 # Close Tracy cleanly after the application disconnects so its report is flushed.
 if [[ -n "$TRACY_PID" ]]; then
   kill -INT "$TRACY_PID" 2>/dev/null || true
+  for attempt in 1 2 3 4 5; do
+    kill -0 "$TRACY_PID" 2>/dev/null || break
+    sleep 1
+  done
+  kill -TERM "$TRACY_PID" 2>/dev/null || true
   wait "$TRACY_PID" 2>/dev/null || true
   TRACY_PID=""
 fi

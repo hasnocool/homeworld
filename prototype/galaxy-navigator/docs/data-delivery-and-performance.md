@@ -107,4 +107,4 @@ Until a live provider and target-hardware benchmark pass these gates, the applic
 
 The code and benchmark are not proof of target-GPU performance. Use `native/profile-gpu.sh` on a real interactive Linux session to collect the actual GPU model, driver, Vulkan adapter, app logs, process high-water RSS and (where installed) GPU utilisation/VRAM/temperature/power samples. Add MangoHud for frame pacing/GPU stats and Bevy Tracy RenderQueue capture for GPU queue timings. Keep clean and instrumented runs separate.
 
-Run the manually dispatched `.github/workflows/native-gpu-profile.yml` on a trusted self-hosted runner labelled `gpu` when hosted GitHub runners cannot be allocated. The workflow is intentionally not attached to pull-request events.
+Run `.github/workflows/native-gpu-profile.yml` on a trusted self-hosted runner labelled `gpu` when hosted GitHub runners cannot be allocated. It queues on pushes to the trusted feature branch and supports manual dispatch; it has no pull-request trigger.

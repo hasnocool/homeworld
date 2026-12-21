@@ -92,4 +92,4 @@ The deterministic renderer stress mode is opt-in via `GALACTIC_PROFILE_STAR_COUN
 
 `native/profile-gpu.sh` requires a real desktop display and records hardware/driver identification, application logs, process peak RSS/CPU time, the headless pipeline benchmark and one-second NVIDIA telemetry where supported. Optional MangoHud and Bevy Tracy captures add frame pacing and render-queue tracing. It refuses Xvfb/software renderer fallback so that a profile cannot be mistaken for a target-GPU result.
 
-The self-hosted Actions workflow is manual-dispatch only and requires the user's own runner labelled `gpu`. It runs the actual Rust validation suite and then the windowed capture. Do not run untrusted pull requests on this runner.
+The self-hosted Actions workflow queues on pushes to the trusted feature branch and supports manual dispatch. It requires the user's own runner labelled `gpu`, runs the Rust validation suite and then the windowed capture, and has no pull-request trigger. Do not run untrusted code on this runner.
