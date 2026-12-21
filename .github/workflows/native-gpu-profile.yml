@@ -1,6 +1,12 @@
 # native-gpu-profile.yml — manually profile a trusted self-hosted Linux desktop GPU runner.
 name: Galactic Navigator Native GPU Profile
 on:
+  push:
+    branches:
+      - feat/galaxy-navigator-prototype
+    paths:
+      - 'prototype/galaxy-navigator/native/**'
+      - '.github/workflows/native-gpu-profile.yml'
   workflow_dispatch:
     inputs:
       duration_seconds:
