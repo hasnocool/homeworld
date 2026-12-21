@@ -12,7 +12,7 @@ Reference:
 
 ## Current application state
 
-The native application embeds and parses the small hand-curated \`local-neighbourhood.json\` fixture and performs zero catalogue network requests at startup. If a tile service URL is configured, a user must select a star and press T to request a tile. There is no automatic survey download and no direct Gaia TAP client.
+The native application embeds and parses the small hand-curated `local-neighbourhood.json` fixture and performs zero catalogue network requests at startup. If a tile service URL is configured, a user must select a star and press T to request a tile. There is no automatic survey download and no direct Gaia TAP client.
 
 ## Non-negotiable runtime rules
 
@@ -46,7 +46,7 @@ The native application embeds and parses the small hand-curated \`local-neighbou
 
 ## Current runtime budgets
 
-These are enforced conservative defaults, configurable through \`LoaderConfig\`. They are ceilings, not measured requirements.
+These are enforced conservative defaults, configurable through `LoaderConfig`. They are ceilings, not measured requirements.
 
 | Resource | Default ceiling |
 |---|---:|
@@ -69,7 +69,7 @@ The HTTP stream is checked chunk by chunk. A chunk already received from the tra
 
 Implemented:
 - fixed worker count and bounded Tokio request/result channels;
-- non-blocking \`try_request\`/ \`try_recv\` entry points;
+- non-blocking `try_request`/ `try_recv` entry points;
 - duplicate in-flight request coalescing;
 - monotonically increasing view generation to cancel stale queued/in-flight requests;
 - request timeout and redirect prohibition;
@@ -101,3 +101,10 @@ Required evidence before raising limits or attaching a live science catalogue:
 - [ ] Source, release, frame, epoch, units, licence and checksums are retained.
 
 Until a live provider and target-hardware benchmark pass these gates, the application remains an offline demonstration plus an optional provider-neutral tile client. It does not mirror Gaia.
+
+
+## Target hardware validation
+
+The code and benchmark are not proof of target-GPU performance. Use `native/profile-gpu.sh` on a real interactive Linux session to collect the actual GPU model, driver, Vulkan adapter, app logs, process high-water RSS and (where installed) GPU utilisation/VRAM/temperature/power samples. Add MangoHud for frame pacing/GPU stats and Bevy Tracy RenderQueue capture for GPU queue timings. Keep clean and instrumented runs separate.
+
+Run the manually dispatched `.github/workflows/native-gpu-profile.yml` on a trusted self-hosted runner labelled `gpu` when hosted GitHub runners cannot be allocated. The workflow is intentionally not attached to pull-request events.

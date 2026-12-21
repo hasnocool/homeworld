@@ -34,3 +34,8 @@ The bundled star values are approximate demonstration fixtures, not a Gaia DR4/D
 ## Clean-room and licensing boundary
 
 The legacy Homeworld source tree is retained as a separate historical/reference component. The new Galactic Navigator implementations are independently authored and do not copy Homeworld code or assets. The legacy source's license.txt is restrictive; do not assume that source, artwork, sound, levels or other assets can be used in a commercial derivative. Resolve rights before incorporating any legacy material.
+
+
+## Target-GPU profiling
+
+The native application includes a deterministic 10,000-star renderer stress mode and a desktop capture script. Run `prototype/galaxy-navigator/native/profile-gpu.sh` from a real Linux desktop session to collect hardware/driver metadata, process memory, application frame timing and GPU telemetry. The optional self-hosted GitHub GPU workflow is manual-dispatch only; see the [native profiling guide](prototype/galaxy-navigator/native/README.md).

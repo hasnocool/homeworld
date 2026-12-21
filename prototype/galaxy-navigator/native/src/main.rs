@@ -168,6 +168,7 @@ fn setup_scene(
         material: star_material.clone(),
     });
 
+    let fixture_star_count = catalogue.stars.len();
     for star in catalogue.stars {
         let position=PositionLy::from_equatorial(star.ra_deg,star.dec_deg,LightYears(star.distance_ly)).expect("fixture coordinates must be valid");
         let is_sol=star.id=="sol";
@@ -189,6 +190,15 @@ fn setup_scene(
             id:star.id,name:star.name,kind:star.kind,position_ly:position,radius_ly:radius as f64,base_scale,lod,uses_custom_mesh,
         }));
     }
+
+    spawn_profile_stars(
+        &mut commands,
+        &high_star_mesh,
+        &medium_star_mesh,
+        &low_star_mesh,
+        &star_material,
+        MAX_INTERACTIVE_CATALOGUE_ENTITIES.saturating_sub(fixture_star_count),
+    );
 
     let pulsar_material=materials.add(StandardMaterial { base_color:Color::srgb(1.0,0.67,0.30),emissive:LinearRgba::new(0.7,0.3,0.06,1.0),unlit:true,..default() });
     let pulsar_mesh=meshes.add(Sphere::new(0.11));
@@ -344,6 +354,73 @@ fn draw_navigation_guides(mut gizmos:Gizmos,state:Res<NavigationState>,stars:Que
 
 fn to_vec3(position:PositionLy)->Vec3 {Vec3::new(position.x as f32,position.y as f32,position.z as f32)}
 
+
+fn spawn_profile_stars(
+    commands: &mut Commands,
+    high_mesh: &Handle<Mesh>,
+    medium_mesh: &Handle<Mesh>,
+    low_mesh: &Handle<Mesh>,
+    material: &Handle<StandardMaterial>,
+    maximum: usize,
+) {
+    let requested = std::env::var("GALACTIC_PROFILE_STAR_COUNT")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .unwrap_or(0);
+    let count = requested.min(maximum);
+    if count == 0 { return; }
+
+    let mut random = 0xA57A_2026_1220_5EED_u64;
+    for index in 0..count {
+        let shell_distance = match index % 3 {
+            0 => 2.0 + next_profile_random(&mut random) * 9.5,
+            1 => 12.0 + next_profile_random(&mut random) * 67.5,
+            _ => 80.0 + next_profile_random(&mut random) * 419.0,
+        };
+        let z_direction = next_profile_random(&mut random) * 2.0 - 1.0;
+        let azimuth = next_profile_random(&mut random) * std::f64::consts::TAU;
+        let planar = (1.0 - z_direction * z_direction).sqrt();
+        let position = PositionLy {
+            x: shell_distance * planar * azimuth.cos(),
+            y: shell_distance * planar * azimuth.sin(),
+            z: shell_distance * z_direction,
+        };
+        let lod = lod_for_distance(position.distance_to(PositionLy::ORIGIN).0);
+        let mesh = match lod {
+            StarLod::High => high_mesh.clone(),
+            StarLod::Medium => medium_mesh.clone(),
+            StarLod::Low | StarLod::Culled => low_mesh.clone(),
+        };
+        let base_scale = 0.045_f32;
+        commands.spawn((
+            Mesh3d(mesh),
+            MeshMaterial3d(material.clone()),
+            Transform::from_translation(to_vec3(position)).with_scale(Vec3::splat(base_scale * lod.scale())),
+            Visibility::Inherited,
+            StarMarker {
+                id: format!("profile-star-{index:05}"),
+                name: format!("Profile Star {index:05}"),
+                kind: "Deterministic synthetic performance fixture".into(),
+                position_ly: position,
+                radius_ly: f64::from(base_scale),
+                base_scale,
+                lod,
+                uses_custom_mesh: false,
+            },
+        ));
+    }
+
+    bevy::log::info!(
+        "spawned {count} deterministic synthetic profile stars; requested {requested}; total interactive star cap {MAX_INTERACTIVE_CATALOGUE_ENTITIES}"
+    );
+}
+
+fn next_profile_random(state: &mut u64) -> f64 {
+    *state ^= *state << 13;
+    *state ^= *state >> 7;
+    *state ^= *state << 17;
+    (*state as f64) / (u64::MAX as f64)
+}
 
 fn create_tile_loader() -> Option<TileLoader> {
     let base_url = std::env::var("GALACTIC_TILE_BASE_URL").ok()?;

@@ -12,10 +12,10 @@ This is the primary native 3D demonstration. The sibling browser/Three.js protot
 
 From this directory:
 
-- \`cargo run --release\` — launch the desktop application.
-- \`cargo test\` — run astronomy, spatial-index, cache and loader tests.
-- \`cargo run --release --bin pipeline-bench\` — run the deterministic 250,000-record CPU data-path benchmark.
-- \`cargo run --release --bin pipeline-bench -- --smoke\` — smaller CI benchmark.
+- `cargo run --release` — launch the desktop application.
+- `cargo test` — run astronomy, spatial-index, cache and loader tests.
+- `cargo run --release --bin pipeline-bench` — run the deterministic 250,000-record CPU data-path benchmark.
+- `cargo run --release --bin pipeline-bench -- --smoke` — smaller CI benchmark.
 
 ## Controls
 
@@ -42,25 +42,25 @@ The current renderer uses Bevy automatic instancing over bounded ECS star entiti
 
 The application is offline-first. It makes **zero catalogue requests at startup**. To enable optional on-demand tiles, configure a tile-service base URL before launching:
 
-\`\`\`bash
+```bash
 export GALACTIC_TILE_BASE_URL="https://tiles.example.net"
 export GALACTIC_TILE_DATASET="gaia"
 export GALACTIC_TILE_RELEASE="dr4"
 export GALACTIC_TILE_CACHE="$HOME/.cache/galactic-navigator/astronomy"
 cargo run --release
-\`\`\`
+```
 
 Select a star and press T (level 12 Morton tile over the fixed [-100,000, +100,000] LY coordinate cube). The client requests:
 
-\`\`\`text
+```text
 GET /tiles/{dataset}/{release}/{level}/{morton}.json
-\`\`\`
+```
 
-The service must return schema version 1 with a bounded tile envelope. Tile keys use a fixed application coordinate cube of x/y/z = [-100,000, +100,000] light-years, quantized at level 12 (about 48.8 light-years per cell edge); service-side tiling must use the identical origin, bounds and Morton interleave. Required provenance fields are \`source\`, \`referenceFrame\`, \`epoch\`, \`units\` and \`licence\`. Each star record contains \`id\`, \`xLy\`, \`yLy\`, \`zLy\` and optional \`magnitude\`. The response may be plain JSON or a Zstandard-compressed JSON body; compression is detected from the Zstandard frame signature. An optional \`x-content-sha256\` response header is checked against the downloaded response body.
+The service must return schema version 1 with a bounded tile envelope. Tile keys use a fixed application coordinate cube of x/y/z = [-100,000, +100,000] light-years, quantized at level 12 (about 48.8 light-years per cell edge); service-side tiling must use the identical origin, bounds and Morton interleave. Required provenance fields are `source`, `referenceFrame`, `epoch`, `units` and `licence`. Each star record contains `id`, `xLy`, `yLy`, `zLy` and optional `magnitude`. The response may be plain JSON or a Zstandard-compressed JSON body; compression is detected from the Zstandard frame signature. An optional `x-content-sha256` response header is checked against the downloaded response body.
 
 Example response:
 
-\`\`\`json
+```json
 {
   "schemaVersion": 1,
   "tileId": {
@@ -79,13 +79,13 @@ Example response:
     { "id": "source-identifier", "xLy": 4.37, "yLy": 0.0, "zLy": 0.0, "magnitude": 1.2 }
   ]
 }
-\`\`\`
+```
 
 This repository contains the client protocol and bounded loader, **not a live Gaia TAP-to-tile service**. A provider adapter must use server-side spatial predicates, explicit column projections, row limits and provenance. It must never mirror the Gaia archive. The service's tile generation and query policy are a separate deployable component.
 
 ### Runtime budgets
 
-The conservative defaults are 2 worker tasks, an 8-request queue, a 10-result queue, a 12-second request timeout, 4 MiB per transferred tile, 16 MiB decoded per tile, 100,000 records per tile, 64 MiB transferred per session, 512 MiB memory cache and 2 GiB disk cache. These values are enforced/configurable in \`LoaderConfig\`; the interactive Bevy entity cap remains 10,000.
+The conservative defaults are 2 worker tasks, an 8-request queue, a 10-result queue, a 12-second request timeout, 4 MiB per transferred tile, 16 MiB decoded per tile, 100,000 records per tile, 64 MiB transferred per session, 512 MiB memory cache and 2 GiB disk cache. These values are enforced/configurable in `LoaderConfig`; the interactive Bevy entity cap remains 10,000.
 
 The loader uses non-blocking bounded enqueue/result channels, duplicate-request coalescing, request-generation cancellation, streamed byte accounting, HTTP timeouts, bounded Zstandard decompression, off-thread decoding and disk writes, byte-budgeted LRU memory caching, and atomic disk-cache writes with oldest-written eviction. A received HTTP chunk can cross the session threshold by at most the already-in-flight chunk(s); the transfer is stopped immediately and actual received bytes remain recorded.
 
@@ -116,3 +116,29 @@ The fixture is approximate demonstration data, not a Gaia catalogue export. Puls
 ## Architecture and licensing
 
 Astronomical calculations are independent of the renderer. Bevy visualizes simulation state; it is not the source of truth. The native prototype is clean-room code and does not copy legacy Homeworld code or assets. The legacy source has a restrictive licence; do not assume commercial redistribution rights.
+
+
+## Target-GPU profiling
+
+Run this script from an interactive desktop session with a supported Vulkan driver and display environment:
+
+```bash
+cd prototype/galaxy-navigator/native
+./profile-gpu.sh --seconds 90 --stars 10000
+```
+
+The script builds the release app, runs the headless data-pipeline smoke benchmark, records OS/Rust/GPU/driver metadata, samples NVIDIA GPU utilisation/VRAM/temperature/power once per second when `nvidia-smi` exists, records process peak RSS/CPU time, and captures Bevy's rolling frame-interval telemetry. It deliberately refuses to use Xvfb or software rendering for the target-GPU run.
+
+Optional instrumentation:
+- `./profile-gpu.sh --mangohud` collects MangoHud frame pacing, FPS and supported GPU/VRAM/CPU metrics.
+- `./profile-gpu.sh --tracy` enables Bevy's `bevy/trace_tracy` profile and captures a Tracy trace when `tracy-capture` or `capture-release` is installed. Run separate clean and instrumented captures when comparing performance because profilers/overlays add overhead.
+
+The profile stress fixture is generated deterministically with `GALACTIC_PROFILE_STAR_COUNT`, capped at 10,000 synthetic star entities. It distributes instances into all three LOD bands and uses the same shared mesh/material handles as the regular star renderer. The small astronomical fixture is not modified.
+
+The Bevy application reports wall-clock frame intervals; these are not GPU execution times. Tracy RenderQueue capture and vendor profiling are needed to measure GPU work. See [Bevy's profiling guide](https://docs.rs/crate/bevy/latest/source/docs/profiling.md), [MangoHud](https://github.com/flightlessmango/MangoHud), and [NVIDIA Nsight Systems](https://docs.nvidia.com/nsight-systems/UserGuide/).
+
+### Optional self-hosted GPU runner
+
+The recent GitHub-hosted jobs failed before starting a runner (runner ID 0 and no executed steps). To run the real GPU gate in Actions, register your Linux desktop through **Repository Settings → Actions → Runners → New self-hosted runner**, and add the custom label `gpu`. Run the runner process as the logged-in desktop user so it inherits `DISPLAY` or `WAYLAND_DISPLAY` and the actual Vulkan device. Do not expose this runner to untrusted pull-request workflows: `.github/workflows/native-gpu-profile.yml` is manual-dispatch only and should be run only against trusted branches.
+
+The manual workflow runs format, compile, tests, Clippy and the real renderer capture on `[self-hosted, linux, x64, gpu]`, then uploads its output directory as a workflow artifact. The working copy is formatted before build; the regular hosted workflow remains the committed-source formatting check.

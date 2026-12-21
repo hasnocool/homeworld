@@ -17,7 +17,8 @@ permissions:
 jobs:
   native-bevy:
     name: Check, test and benchmark native Bevy data pipeline
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Install Linux build dependencies
@@ -35,6 +36,8 @@ jobs:
       - name: Generate dependency lockfile
         working-directory: prototype/galaxy-navigator/native
         run: cargo generate-lockfile
+      - name: Shell syntax check for target-GPU profiler
+        run: bash -n prototype/galaxy-navigator/native/profile-gpu.sh
       - name: Format check
         working-directory: prototype/galaxy-navigator/native
         run: cargo fmt --all -- --check

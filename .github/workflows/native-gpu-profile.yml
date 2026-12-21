@@ -1,0 +1,65 @@
+# native-gpu-profile.yml — manually profile a trusted self-hosted Linux desktop GPU runner.
+name: Galactic Navigator Native GPU Profile
+on:
+  workflow_dispatch:
+    inputs:
+      duration_seconds:
+        description: Windowed GPU capture duration
+        required: true
+        type: number
+        default: 90
+      synthetic_star_count:
+        description: Deterministic synthetic stars to render (0 to 10000)
+        required: true
+        type: number
+        default: 10000
+      enable_tracy:
+        description: Enable Bevy Tracy render-queue profiling (requires Tracy capture tool)
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  native-gpu-profile:
+    name: Test and profile the real desktop GPU
+    runs-on: [self-hosted, linux, x64, gpu]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Format working copy for validation
+        working-directory: prototype/galaxy-navigator/native
+        run: cargo fmt --all
+      - name: Generate dependency lockfile for this run
+        working-directory: prototype/galaxy-navigator/native
+        run: cargo generate-lockfile
+      - name: Compile native application
+        working-directory: prototype/galaxy-navigator/native
+        run: cargo check --locked
+      - name: Run pipeline unit and loopback integration tests
+        working-directory: prototype/galaxy-navigator/native
+        run: cargo test --locked
+      - name: Run Clippy
+        working-directory: prototype/galaxy-navigator/native
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Profile actual desktop renderer
+        env:
+          PROFILE_SECONDS: ${{ inputs.duration_seconds }}
+          PROFILE_STARS: ${{ inputs.synthetic_star_count }}
+          PROFILE_OUTPUT_DIR: ${{ github.workspace }}/native-profile-output
+          ENABLE_TRACY: ${{ inputs.enable_tracy }}
+        run: |
+          args=(--seconds "$PROFILE_SECONDS" --stars "$PROFILE_STARS" --output "$PROFILE_OUTPUT_DIR")
+          if [[ "$ENABLE_TRACY" == "true" ]]; then args+=(--tracy); fi
+          prototype/galaxy-navigator/native/profile-gpu.sh "${args[@]}"
+      - name: Upload target GPU profile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: galactic-navigator-target-gpu-profile
+          path: native-profile-output/
+          if-no-files-found: warn

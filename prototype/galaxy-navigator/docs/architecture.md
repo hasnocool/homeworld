@@ -4,22 +4,22 @@
 
 The project has two deliberately separate renderers:
 
-1. Native Rust + Bevy under \`native/\` is the primary desktop application.
+1. Native Rust + Bevy under `native/` is the primary desktop application.
 2. Three.js/WebGL under the parent prototype directory is a retained browser reference and visual comparison target.
 
-Both read the shared demonstration fixture at \`data/local-neighbourhood.json\`. The browser implementation is not a runtime dependency of the native application.
+Both read the shared demonstration fixture at `data/local-neighbourhood.json`. The browser implementation is not a runtime dependency of the native application.
 
 ## Native architecture
 
-- \`native/src/astro.rs\` owns typed distance units and f64 equatorial-to-Cartesian calculations.
-- \`native/src/spatial.rs\` owns bounded 3D tile bounds, Morton keys and radius queries.
-- \`native/src/render.rs\` owns deterministic camera-distance LOD classification and compact instance-record grouping for benchmarks.
-- \`native/src/cache.rs\` owns byte-budgeted in-memory LRU and atomic disk-cache storage.
-- \`native/src/streaming.rs\` owns the asynchronous tile request queue, fixed worker pool, HTTP streaming, cancellation generations, payload validation, decoding and telemetry.
-- \`native/src/main.rs\` owns Bevy scene entities, mesh/material LOD buckets, input, camera, HUD and the demonstration flight loop.
-- \`native/src/bin/pipeline_bench.rs\` owns the repeatable headless CPU/data-path benchmark.
-- \`native/Cargo.toml\` pins the Bevy dependency line at 0.20.1.
-- \`data/local-neighbourhood.json\` owns the approximate demonstration stars and pulsar bearing directions.
+- `native/src/astro.rs` owns typed distance units and f64 equatorial-to-Cartesian calculations.
+- `native/src/spatial.rs` owns bounded 3D tile bounds, Morton keys and radius queries.
+- `native/src/render.rs` owns deterministic camera-distance LOD classification and compact instance-record grouping for benchmarks.
+- `native/src/cache.rs` owns byte-budgeted in-memory LRU and atomic disk-cache storage.
+- `native/src/streaming.rs` owns the asynchronous tile request queue, fixed worker pool, HTTP streaming, cancellation generations, payload validation, decoding and telemetry.
+- `native/src/main.rs` owns Bevy scene entities, mesh/material LOD buckets, input, camera, HUD and the demonstration flight loop.
+- `native/src/bin/pipeline_bench.rs` owns the repeatable headless CPU/data-path benchmark.
+- `native/Cargo.toml` pins the Bevy dependency line at 0.20.1.
+- `data/local-neighbourhood.json` owns the approximate demonstration stars and pulsar bearing directions.
 
 The simulation keeps authoritative local positions in f64. Bevy render transforms are f32, so the renderer is a visualization layer rather than the authoritative astronomical state store.
 
@@ -37,9 +37,9 @@ HEALPix remains a separate tool for angular sky regions. Do not confuse a sky di
 
 ## Tile loading, cache and network boundary
 
-The app has zero catalogue network traffic on startup. If \`GALACTIC_TILE_BASE_URL\` is configured, pressing T for the selected star requests one tile using dataset/release/level/Morton identity. Each new T request advances the generation; stale queued/in-flight responses are cancelled or discarded.
+The app has zero catalogue network traffic on startup. If `GALACTIC_TILE_BASE_URL` is configured, pressing T for the selected star requests one tile using dataset/release/level/Morton identity. Each new T request advances the generation; stale queued/in-flight responses are cancelled or discarded.
 
-The loader has a bounded Tokio mpsc request queue, a fixed worker count, bounded result queue, duplicate-request coalescing, request timeouts, streamed transfer accounting, per-tile/session byte budgets, bounded Zstandard decompression, off-thread JSON parsing, provenance/identity/record validation, memory LRU cache and atomic disk cache. Disk work and parsing use \`spawn_blocking\`; render/update systems use non-blocking \`try_send\`/\`try_recv\` only.
+The loader has a bounded Tokio mpsc request queue, a fixed worker count, bounded result queue, duplicate-request coalescing, request timeouts, streamed transfer accounting, per-tile/session byte budgets, bounded Zstandard decompression, off-thread JSON parsing, provenance/identity/record validation, memory LRU cache and atomic disk cache. Disk work and parsing use `spawn_blocking`; render/update systems use non-blocking `try_send`/`try_recv` only.
 
 The tile URL is a provider-neutral interface. The current client maps physical coordinates into a fixed cube of [-100,000, +100,000] light-years on each axis at Morton level 12 (approximately 48.8 LY per cell edge); a compatible tile service must use this exact origin/bounds/level mapping. No direct ESA Gaia TAP adapter is included: a separate tile service must run server-side ADQL with spatial bounds and selected columns, then emit the versioned tile envelope. Do not copy the archive to the client.
 
@@ -84,3 +84,12 @@ See [data delivery and performance policy](data-delivery-and-performance.md) for
 ## Clean-room and licensing boundary
 
 All Galactic Navigator code is independently authored. The original Homeworld source and assets remain separate and have a restrictive licence. Do not copy or redistribute legacy code, artwork, sound, levels or other assets without resolving the applicable rights.
+
+
+## Target-GPU profiling contract
+
+The deterministic renderer stress mode is opt-in via `GALACTIC_PROFILE_STAR_COUNT` and is capped by the same 10,000 interactive-object ceiling. It adds seeded synthetic positions across the High/Medium/Low camera-distance bands and reuses the application's shared mesh/material handles. It does not change the astronomy fixture or the network state.
+
+`native/profile-gpu.sh` requires a real desktop display and records hardware/driver identification, application logs, process peak RSS/CPU time, the headless pipeline benchmark and one-second NVIDIA telemetry where supported. Optional MangoHud and Bevy Tracy captures add frame pacing and render-queue tracing. It refuses Xvfb/software renderer fallback so that a profile cannot be mistaken for a target-GPU result.
+
+The self-hosted Actions workflow is manual-dispatch only and requires the user's own runner labelled `gpu`. It runs the actual Rust validation suite and then the windowed capture. Do not run untrusted pull requests on this runner.
