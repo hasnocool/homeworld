@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "datasetName": "Local stellar neighbourhood demonstration fixture",
+  "referenceFrame": "ICRS-like equatorial axes; approximate J2000 directions",
+  "epoch": "J2000-style demonstration coordinates; not epoch-propagated",
+  "provenance": "Hand-curated approximate public-knowledge values for a renderer prototype. This is not a Gaia DR4/DR3 catalogue export and must be replaced with validated catalogue records before scientific use.",
+  "stars": [
+    { "id": "sol", "name": "Sol", "kind": "G2V · primary", "raDeg": 0, "decDeg": 0, "distanceLy": 0, "displayMagnitude": -26.74, "fixtureNote": "Local origin; coordinate axes are illustrative for this prototype." },
+    { "id": "alpha-centauri", "name": "Alpha Centauri", "kind": "G2V + K1V + M5.5V · triple system", "raDeg": 219.902, "decDeg": -60.834, "distanceLy": 4.37, "displayMagnitude": -0.27, "fixtureNote": "Approximate system centre direction and distance." },
+    { "id": "barnards-star", "name": "Barnard's Star", "kind": "M4V · red dwarf", "raDeg": 269.452, "decDeg": 4.693, "distanceLy": 5.96, "displayMagnitude": 9.54 },
+    { "id": "wolf-359", "name": "Wolf 359", "kind": "M6V · red dwarf", "raDeg": 164.122, "decDeg": 7.015, "distanceLy": 7.86, "displayMagnitude": 13.54 },
+    { "id": "lalande-21185", "name": "Lalande 21185", "kind": "M2V · red dwarf", "raDeg": 165.834, "decDeg": 35.970, "distanceLy": 8.31, "displayMagnitude": 7.52 },
+    { "id": "sirius", "name": "Sirius", "kind": "A1V + white dwarf", "raDeg": 101.287, "decDeg": -16.716, "distanceLy": 8.60, "displayMagnitude": -1.46 },
+    { "id": "epsilon-eridani", "name": "Epsilon Eridani", "kind": "K2V · young orange dwarf", "raDeg": 53.233, "decDeg": -9.458, "distanceLy": 10.50, "displayMagnitude": 3.73 },
+    { "id": "procyon", "name": "Procyon", "kind": "F5IV–V + white dwarf", "raDeg": 114.825, "decDeg": 5.225, "distanceLy": 11.46, "displayMagnitude": 0.34 },
+    { "id": "tau-ceti", "name": "Tau Ceti", "kind": "G8.5V · solar-like star", "raDeg": 26.017, "decDeg": -15.937, "distanceLy": 11.90, "displayMagnitude": 3.50 },
+    { "id": "epsilon-india", "name": "Epsilon Indi", "kind": "K5V · nearby orange dwarf", "raDeg": 330.842, "decDeg": -56.785, "distanceLy": 11.87, "displayMagnitude": 4.69 },
+    { "id": "61-cygni", "name": "61 Cygni", "kind": "K5V + K7V · binary", "raDeg": 316.724, "decDeg": 38.749, "distanceLy": 11.40, "displayMagnitude": 5.20 },
+    { "id": "ross-128", "name": "Ross 128", "kind": "M4V · red dwarf", "raDeg": 176.938, "decDeg": 0.800, "distanceLy": 11.01, "displayMagnitude": 11.13 }
+  ],
+  "pulsars": [
+    { "id": "j0437-4715", "name": "PSR J0437−4715", "raDeg": 69.316, "decDeg": -47.252, "type": "Millisecond pulsar", "bearingOnly": true, "note": "Schematic direction marker; no distance encoded." },
+    { "id": "b0329+54", "name": "PSR B0329+54", "raDeg": 53.233, "decDeg": 54.578, "type": "Radio pulsar", "bearingOnly": true, "note": "Schematic direction marker; no distance encoded." },
+    { "id": "crab", "name": "Crab Pulsar", "raDeg": 83.633, "decDeg": 22.015, "type": "Young pulsar", "bearingOnly": true, "note": "Schematic direction marker; no distance encoded." },
+    { "id": "vela", "name": "Vela Pulsar", "raDeg": 128.836, "decDeg": -45.176, "type": "Young pulsar", "bearingOnly": true, "note": "Schematic direction marker; no distance encoded." },
+    { "id": "b1919+21", "name": "PSR B1919+21", "raDeg": 299.9, "decDeg": 21.98, "type": "Radio pulsar", "bearingOnly": true, "note": "Schematic direction marker; no distance encoded." }
+  ]
+}

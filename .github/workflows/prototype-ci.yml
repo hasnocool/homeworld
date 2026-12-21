@@ -1,0 +1,38 @@
+name: Galactic Navigator Prototype CI
+
+on:
+  push:
+    paths:
+      - 'prototype/galaxy-navigator/**'
+      - '.github/workflows/prototype-ci.yml'
+  pull_request:
+    paths:
+      - 'prototype/galaxy-navigator/**'
+      - '.github/workflows/prototype-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-prototype:
+    name: Validate prototype math and source
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: prototype/galaxy-navigator
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test astronomical calculations
+        run: npm test
+      - name: Check JavaScript syntax
+        run: |
+          node --check src/astro.js
+          node --check src/main.js
+      - name: Validate catalogue JSON
+        run: node -e "JSON.parse(require('node:fs').readFileSync('data/local-neighbourhood.json', 'utf8'))"
