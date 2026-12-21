@@ -10,103 +10,94 @@ Reference:
 - [Max Planck Institute for Astronomy — Gaia DR4 release (2 December 2026)](https://www.mpia.de/6498503/2026_12_GaiaDR4_EN)
 - [ESA Gaia DR4 — Tabular Access Protocol (TAP) and ADQL](https://gea.esac.esa.int/archive/documentation/GDR4/Gaia_archive/chap_archive/sec_cu9arch_intro/ssec_cu9arch_TAP.html)
 
-## Current implementation: deliberately small
+## Current application state
 
-The native prototype currently embeds the small `local-neighbourhood.json` demonstration fixture at compile time. It makes no network requests and does not download Gaia data. At startup it parses the fixture and creates one Bevy entity per star/pulsar marker.
-
-That is suitable for the current tiny fixture only. Do not scale this by replacing the JSON file with a large catalogue: parsing one giant JSON document and creating one ECS entity per catalogue row would make startup, memory and rendering costs grow with the dataset.
+The native application embeds and parses the small hand-curated \`local-neighbourhood.json\` fixture and performs zero catalogue network requests at startup. If a tile service URL is configured, a user must select a star and press T to request a tile. There is no automatic survey download and no direct Gaia TAP client.
 
 ## Non-negotiable runtime rules
 
-1. **Offline-first startup.** Initial launch performs zero catalogue network requests. The bundled fixture and procedural rendering must be sufficient to open the application.
+1. **Offline-first startup.** Initial launch performs zero catalogue network requests.
 2. **No bulk archive download.** Never download a full Gaia release, epoch table, spectrum collection or other all-sky/all-source archive for normal gameplay.
-3. **Bound every query.** Every remote query must have a spatial/region predicate, a field projection, an explicit row or byte limit, a timeout and a cancellation path. Reject unbounded queries.
-4. **Fetch only the required data tier.** Galaxy overview, navigation markers, target details and observation products are different workloads. Do not fetch observation-level data to draw a star point.
-5. **Bound concurrency and queues.** A camera movement must not enqueue an unlimited number of requests. Cancel stale viewport requests and deduplicate overlapping tile requests.
-6. **Never block the render/update thread.** Network I/O, decompression, parsing, indexing and disk writes run in bounded background workers. Results are sent back as completed chunks.
-7. **Separate data count from render count.** Millions of catalogue records must not become millions of Bevy entities. Bulk stars are rendered through batched/GPU-instanced representations with level of detail (LOD); ECS entities are reserved for active, interactive objects.
-8. **Preserve provenance.** Each imported or cached record/tile retains source, release/table, reference frame, coordinate epoch, units, licence/attribution and a content hash or source identifier.
+3. **Bound every query.** Remote query services must use spatial predicates, selected columns, explicit row/byte limits, timeouts and cancellation.
+4. **Fetch only the required data tier.** Galaxy overview, navigation markers, target details and observation products are different workloads.
+5. **Bound concurrency and queues.** Camera/view requests must not create unlimited work; stale requests are cancelled and overlapping tile requests are deduplicated.
+6. **Never block the render/update thread.** Network work is asynchronous; parsing, decompression and disk writes run on bounded background tasks.
+7. **Separate data count from render count.** Bulk records are rendered through GPU batching/instancing and distance LOD. Interactive ECS entities are capped at 10,000 in the current application.
+8. **Preserve provenance.** Each tile retains source, release/table, reference frame, coordinate epoch, units, licence/attribution and source identifiers.
 
 ## Four data tiers
 
 | Tier | Purpose | Data strategy |
 |---|---|---|
 | 0 — Galaxy overview | Show the Milky Way at long range | Procedural structure plus compact density/colour summaries. No individual star records required. |
-| 1 — Visible star field | Give nearby areas believable stellar detail | Load coarse, magnitude-limited spatial tiles for the current view and navigation volume. |
-| 2 — Selected system | Inspect a star, system or destination | Fetch a small record set with astrometry, uncertainty, classification and identifiers. Cache locally. |
+| 1 — Visible star field | Give nearby areas believable stellar detail | Coarse magnitude-limited spatial tiles for the current view and navigation volume. |
+| 2 — Selected system | Inspect a star, system or destination | Small source record set with astrometry, uncertainty, classification and identifiers. |
 | 3 — Research/observation | Light curves, epoch astrometry, spectra and other deep products | Explicit user action for selected source(s) only. Separate request, visibly reported size, cancellable. |
-
-The overview should not be built by downloading every star and hiding most of them. Use aggregated density tiles and deterministic procedural detail at distant levels. Replace aggregates with catalogue-backed records only as the view gets closer.
 
 ## Spatial query and tile strategy
 
-- Use **3D spatial tiles** for the rendered/navigation world after positions and distances are available. A hierarchical octree or Morton-ordered 3D grid is a suitable starting point for frustum/radius queries and streaming.
-- Use **HEALPix** where the source query is naturally a direction on the celestial sphere (for example, sky cones and all-sky survey partitions). HEALPix provides a hierarchical equal-area tessellation of the sphere; it is not, by itself, a complete 3D distance-aware index.
-- Keep angular sky queries and physical 3D positions as distinct types. A right-ascension/declination pair without a distance must never be treated as a 3D star position.
-- Request only the tile IDs intersecting the active view/navigation region, with a small prefetch margin. Evict tiles outside the working set using an LRU policy.
-- Deduplicate requests by immutable tile identity: data release + source table + coordinate frame/epoch + selection parameters + tile key.
-- Use compressed, versioned tile payloads with declared uncompressed size, record count and checksum. Reject payloads that exceed configured limits before allocating the full decoded buffer.
-- Do not use a monolithic JSON file for production-scale catalogues. Keep the JSON fixture as a human-readable test/example asset only.
+- Use Morton-coded 3D tiles for physical positions and distance-aware navigation queries. The native index supports levels up to 21, exact radius filtering and a maximum candidate-tile guard.
+- Use HEALPix where the query is naturally angular on the celestial sphere. It is not a complete 3D distance-aware index.
+- Keep sky directions and physical 3D positions as distinct types.
+- Use aggregate density/procedural detail for galaxy-scale views. Never download all individual stars and hide most of them.
+- Deduplicate immutable tile identities by dataset + release + level + Morton key.
+- The native tile client accepts bounded JSON or Zstandard-compressed JSON payloads. Compressed bytes and decoded bytes have independent ceilings.
+- Production tile generation must be server-side and source-aware; no monolithic JSON survey file is permitted.
 
-## Catalogue query rules
+## Current runtime budgets
 
-For catalogue services that support server-side query, request filtered results rather than copying an archive locally. Gaia's archive exposes TAP with ADQL and geometry functions such as `CIRCLE`, `DISTANCE`, `OVERLAPS` and `CONTAINS`.
+These are enforced conservative defaults, configurable through \`LoaderConfig\`. They are ceilings, not measured requirements.
 
-A production query must:
-- constrain the sky region or 3D volume;
-- constrain brightness/quality and object class to what the current view needs;
-- select only required columns (never `SELECT *`);
-- use a strict row limit and bounded pages;
-- include a stable source identifier for deduplication;
-- carry release, units, reference frame and epoch metadata;
-- expose truncation/overflow instead of silently pretending a partial result is complete.
-
-Do not request epoch astrometry, epoch photometry, spectra or other observation-level products for every source. Those products belong to Tier 3 and are fetched only after the user selects a target and requests that information.
-
-## Initial safety budgets
-
-These are conservative **starting ceilings**, not benchmark claims. Keep them configurable and measure them before raising them.
-
-| Resource | Initial ceiling |
+| Resource | Default ceiling |
 |---|---:|
 | Network transfer during startup | 0 bytes |
-| Automatic background catalogue transfer per session | 64 MiB |
+| Automatic background transfer per session | 64 MiB |
 | Compressed tile payload | 4 MiB |
 | Decoded tile payload | 16 MiB |
-| Concurrent tile downloads | 2 |
-| Queued tile requests | 8 |
-| In-memory catalogue tile cache | 512 MiB |
-| On-disk catalogue cache | 2 GiB |
-| Interactive Bevy entities for catalogue objects | 10,000 |
-| Visible bulk star points | 100,000, rendered in batches/instances |
+| Concurrent tile workers | 2 |
+| Pending tile requests | 8 |
+| Pending tile results | 10 |
+| In-memory raw tile cache | 512 MiB |
+| On-disk raw tile cache | 2 GiB |
+| Records per tile | 100,000 |
+| Interactive catalogue ECS entities | 10,000 |
+| HTTP request timeout | 12 seconds |
 
-When a budget is reached, stop automatic work and report what was deferred. Never silently expand a budget or start a full-catalogue download. An explicit user-initiated research export may use a separate export policy with a clear size estimate and confirmation.
+The HTTP stream is checked chunk by chunk. A chunk already received from the transport may cross a session threshold; actual received bytes are counted and the stream is stopped immediately. No additional retry loop is enabled. Cache writes are atomic; memory entries use LRU eviction and disk entries use oldest-written eviction.
 
-## Background loading and cancellation
+## Asynchronous loading and cancellation
 
-The eventual loader must use bounded, non-blocking background work:
-- one bounded request queue and a small fixed worker/concurrency limit;
-- request cancellation when the camera region changes or a tile is no longer needed;
-- in-flight request coalescing so two systems requesting the same tile share one transfer;
-- bounded decompression and parsing, with backpressure between network, decode, cache and render stages;
-- timeout plus limited exponential backoff with jitter for transient errors;
-- content hash/ETag validation and atomic cache writes;
-- no retry loop for permanent errors, authentication failures or budget rejections;
-- structured telemetry for bytes, rows, queue depth, decode time, cache hits/misses, cancellations, memory and visible instance count.
+Implemented:
+- fixed worker count and bounded Tokio request/result channels;
+- non-blocking \`try_request\`/ \`try_recv\` entry points;
+- duplicate in-flight request coalescing;
+- monotonically increasing view generation to cancel stale queued/in-flight requests;
+- request timeout and redirect prohibition;
+- streamed response body with per-tile and per-session byte accounting;
+- bounded Zstandard decompression and JSON parsing on blocking worker tasks;
+- validation of tile identity, schema, record count, finite coordinates and provenance fields;
+- byte-budgeted in-memory LRU cache and atomic disk cache with size enforcement.
 
-A stale request must not be allowed to repopulate the visible scene after a newer camera query has superseded it.
+Not implemented:
+- direct ESA TAP/ADQL adapter or deployable tile-generation service;
+- automatic camera-frustum prefetch (tile requests are currently user-triggered with T);
+- cache background compaction, delta updates or persistent HTTP ETag revalidation;
+- retry/backoff policy for transient failures;
+- custom storage-buffer/indirect-draw renderer beyond Bevy's built-in batched instancing of bounded ECS stars.
 
-## Acceptance gates before real catalogue integration
+## Benchmarks and acceptance evidence
 
-- [ ] Launch in offline mode and prove zero network requests.
-- [ ] A bounded region query returns a bounded number of rows and bytes.
-- [ ] An intentionally oversized or unbounded query is rejected before transfer.
-- [ ] Camera movement cancels stale requests and coalesces repeated tile requests.
-- [ ] Network, decode and disk stages run off the Bevy update/render thread.
-- [ ] Cache eviction respects both memory and disk ceilings.
-- [ ] Bulk star rendering uses batching/instancing; entity count stays within budget.
-- [ ] A selected-object detail request does not trigger a survey-wide download.
-- [ ] Source, release, frame, epoch, units, licence and checksum are retained.
-- [ ] Benchmarks record cold-start time, peak RSS, bytes transferred, decode latency, frame time and cache hit rate.
+The headless benchmark records fixture parse time, deterministic synthetic index build time, radius-query p50/p95, LOD distribution, estimated compact instance payload bytes, offline network bytes and process RSS high-water mark when available. The windowed app logs scene setup and rolling wall-clock frame-interval average/p95/FPS; these are application frame cadence metrics, not GPU timestamp-query measurements. Headless frame time is intentionally null. GPU execution time, VRAM and draw-call counts require a target-GPU profiler or explicit GPU timestamp instrumentation.
 
-Until those gates pass, the native application remains an offline demonstration using its small fixture and procedural galaxy visuals. No live catalogue integration is implied.
+Required evidence before raising limits or attaching a live science catalogue:
+- [ ] Actual stable Rust CI run passes format, check, tests and Clippy.
+- [ ] Offline launch proves zero catalogue requests.
+- [ ] Local HTTP integration tests prove bounded successful loading and oversized-response rejection.
+- [ ] Zstandard decompression limit and checksum rejection tests pass.
+- [ ] Cache tests prove memory/disk ceilings are respected.
+- [ ] Stale-generation cancellation and duplicate coalescing are exercised.
+- [ ] Target-GPU run records frame-time p50/p95, GPU memory, visible instance count and draw-call counts.
+- [ ] Provider integration proves server-side spatial filters, selected columns, row limits and provenance.
+- [ ] Source, release, frame, epoch, units, licence and checksums are retained.
+
+Until a live provider and target-hardware benchmark pass these gates, the application remains an offline demonstration plus an optional provider-neutral tile client. It does not mirror Gaia.

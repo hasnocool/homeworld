@@ -1,4 +1,4 @@
-# native-bevy-ci.yml — compile and test the native Bevy Galactic Navigator.
+# native-bevy-ci.yml — compile, test and benchmark the native Bevy Galactic Navigator.
 name: Galactic Navigator Native Bevy CI
 on:
   push:
@@ -16,7 +16,7 @@ permissions:
   contents: read
 jobs:
   native-bevy:
-    name: Check and test native Bevy application
+    name: Check, test and benchmark native Bevy data pipeline
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,9 +41,18 @@ jobs:
       - name: Compile
         working-directory: prototype/galaxy-navigator/native
         run: cargo check --locked
-      - name: Unit tests
+      - name: Unit and loopback integration tests
         working-directory: prototype/galaxy-navigator/native
         run: cargo test --locked
       - name: Clippy
         working-directory: prototype/galaxy-navigator/native
         run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Run deterministic data-pipeline benchmark
+        working-directory: prototype/galaxy-navigator/native
+        run: cargo run --release --locked --bin pipeline-bench -- --smoke | tee benchmark-results.json
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: galactic-navigator-data-pipeline-benchmark
+          path: prototype/galaxy-navigator/native/benchmark-results.json
+          if-no-files-found: error

@@ -8,16 +8,18 @@ The native desktop application is in [prototype/galaxy-navigator/native](prototy
 
 Run it with a current stable Rust toolchain:
 
-```bash
+\`\`\`bash
 cd prototype/galaxy-navigator/native
 cargo run --release
-```
+\`\`\`
 
 See the [native prototype guide](prototype/galaxy-navigator/native/README.md) for controls and requirements.
 
 ## Astronomical data efficiency
 
-The app does not download a full astronomical catalogue. Startup is offline, and the current native demo reads only a tiny bundled fixture. Gaia DR4 is approximately 400 TB as a complete release; future integration must use bounded spatial queries, progressive detail, cancellable background tile loading and local cache budgets—not bulk downloads. See the [data delivery and performance policy](prototype/galaxy-navigator/docs/data-delivery-and-performance.md).
+The application starts offline and does not download a full astronomical catalogue. The native renderer uses shared mesh/material handles for GPU instancing and distance-based geometry LOD; interactive catalogue entities are capped. Optional selected-region tiles use a bounded asynchronous loader, Zstandard decompression limits, transfer budgets and local caches. A tile request is explicitly user-triggered. The initial tile mapping uses a documented fixed 200,000-LY coordinate cube at Morton level 12. Gaia DR4 is approximately 400 TB as a complete release; future provider integration must use bounded spatial queries, not bulk downloads. See the [data delivery and performance policy](prototype/galaxy-navigator/docs/data-delivery-and-performance.md).
+
+Run the deterministic CPU benchmark from the native directory with \`cargo run --release --bin pipeline-bench\`. The headless benchmark reports no GPU frame time; the windowed app emits runtime frame-time telemetry.
 
 ## Retained browser reference
 
