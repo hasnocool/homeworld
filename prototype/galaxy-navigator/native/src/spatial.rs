@@ -186,8 +186,8 @@ fn decode_morton(code: u64, level: u8) -> [u32; 3] {
     let mut coordinates = [0_u32; 3];
     for bit in 0..level {
         let shift = u32::from(bit) * 3;
-        for axis in 0..3 {
-            coordinates[axis] |= (((code >> (shift + axis as u32)) & 1) as u32) << bit;
+        for (axis, coordinate) in coordinates.iter_mut().enumerate() {
+            *coordinate |= (((code >> (shift + axis as u32)) & 1) as u32) << bit;
         }
     }
     coordinates

@@ -221,8 +221,17 @@ impl TileLoader {
             .name("galactic-tile-runtime".into())
             .spawn(move || {
                 runtime.block_on(run_workers(
-                    worker_config, client, request_rx, result_tx, generation_rx,
-                    worker_inflight, worker_telemetry, memory_cache, disk_cache,
+                    worker_config,
+                    request_rx,
+                    result_tx,
+                    WorkerContext {
+                        client,
+                        generation_rx,
+                        inflight: worker_inflight,
+                        telemetry: worker_telemetry,
+                        memory_cache,
+                        disk_cache,
+                    },
                 ));
             })?);
 
@@ -282,17 +291,22 @@ impl TileLoader {
     }
 }
 
-async fn run_workers(
-    config: Arc<LoaderConfig>,
+struct WorkerContext {
     client: reqwest::Client,
-    request_rx: mpsc::Receiver<TileRequest>,
-    result_tx: mpsc::Sender<TileResult>,
     generation_rx: watch::Receiver<u64>,
     inflight: Arc<Mutex<HashSet<TileId>>>,
     telemetry: Arc<LoaderTelemetry>,
     memory_cache: Arc<Mutex<MemoryTileCache<TileId>>>,
     disk_cache: DiskTileCache,
+}
+
+async fn run_workers(
+    config: Arc<LoaderConfig>,
+    request_rx: mpsc::Receiver<TileRequest>,
+    result_tx: mpsc::Sender<TileResult>,
+    context: WorkerContext,
 ) {
+    let WorkerContext { client, generation_rx, inflight, telemetry, memory_cache, disk_cache } = context;
     let shared_rx = Arc::new(tokio::sync::Mutex::new(request_rx));
     let mut tasks = tokio::task::JoinSet::new();
     for _ in 0..config.worker_count {
@@ -463,11 +477,14 @@ fn validate_payload(payload: &TilePayload, expected_id: &TileId, maximum_records
     Ok(())
 }
 
-fn reserve_session_budget(counter: &AtomicU64, amount: u64, maximum: u64) -> Result<(), ()> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct BudgetExceeded;
+
+fn reserve_session_budget(counter: &AtomicU64, amount: u64, maximum: u64) -> Result<(), BudgetExceeded> {
     let mut current = counter.load(Ordering::Relaxed);
     loop {
-        let next = current.checked_add(amount).ok_or(())?;
-        if next > maximum { return Err(()); }
+        let next = current.checked_add(amount).ok_or(BudgetExceeded)?;
+        if next > maximum { return Err(BudgetExceeded); }
         match counter.compare_exchange_weak(current, next, Ordering::AcqRel, Ordering::Relaxed) {
             Ok(_) => return Ok(()),
             Err(actual) => current = actual,

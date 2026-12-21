@@ -1,7 +1,6 @@
 // cache.rs — byte-budgeted in-memory LRU and bounded atomic disk tile cache.
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::hash::Hash;
 use sha2::{Digest, Sha256};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
